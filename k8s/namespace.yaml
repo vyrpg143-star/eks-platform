@@ -1,0 +1,8 @@
+# Applied once by an administrator. The pipeline can only work inside this namespace.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: notes
+  labels:
+    # Kubernetes rejects pods that run as root or ask for extra privileges.
+    pod-security.kubernetes.io/enforce: restricted

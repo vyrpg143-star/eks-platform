@@ -1,0 +1,14 @@
+# State is a local file by default. To share it, or to avoid losing it:
+#   1. Create a private S3 bucket with versioning turned on (outside this project,
+#      so "terraform destroy" cannot delete its own state).
+#   2. Copy this file to backend.tf and put in the bucket name.
+#   3. Run: terraform init -migrate-state
+terraform {
+  backend "s3" {
+    bucket       = "REPLACE_ME"
+    key          = "eks-platform/terraform.tfstate"
+    region       = "us-east-1"
+    encrypt      = true
+    use_lockfile = true # stops two people from applying at the same time
+  }
+}

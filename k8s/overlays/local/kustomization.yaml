@@ -1,0 +1,28 @@
+# For kind, on your own computer or in the pipeline. Uses MySQL in a pod.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: notes
+resources:
+  - ../../base
+  - mysql.yaml
+images:
+  - name: notes-api
+    newTag: local
+configMapGenerator:
+  - name: notes-api-config
+    literals:
+      - DB_HOST=mysql
+      - DB_NAME=notes
+      - DB_USER=notes
+secretGenerator:
+  - name: mysql
+    envs: [db.env] # DB_PASSWORD=..., created by you and ignored by Git
+patches:
+  - target: { kind: Deployment, name: notes-api }
+    patch: |
+      - op: add
+        path: /spec/template/spec/initContainers/0/envFrom/-
+        value: { secretRef: { name: mysql } }
+      - op: add
+        path: /spec/template/spec/containers/0/envFrom/-
+        value: { secretRef: { name: mysql } }

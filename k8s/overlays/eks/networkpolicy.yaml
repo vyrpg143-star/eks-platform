@@ -1,0 +1,19 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: notes-api-to-aws
+spec:
+  podSelector:
+    matchLabels: { app: notes-api }
+  policyTypes: [Egress]
+  egress:
+    # RDS, inside the VPC. Must match vpc_cidr in Terraform.
+    - to:
+        - ipBlock: { cidr: 10.0.0.0/16 }
+      ports:
+        - { port: 3306 }
+    # Secrets Manager and STS have public addresses that change, so any address on 443.
+    - to:
+        - ipBlock: { cidr: 0.0.0.0/0 }
+      ports:
+        - { port: 443 }

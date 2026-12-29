@@ -1,0 +1,32 @@
+# For Amazon EKS. Uses RDS, and reads the password from Secrets Manager.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: notes
+resources:
+- ../../base
+- networkpolicy.yaml
+configMapGenerator:
+- envs:
+  - platform.env
+  literals:
+  - DB_SSL_CA=/etc/ssl/rds.pem
+  name: notes-api-config
+# Copies the role from platform.env to the service account (IRSA).
+replacements:
+- source:
+    fieldPath: data.APP_ROLE_ARN
+    kind: ConfigMap
+    name: notes-api-config
+  targets:
+  - fieldPaths:
+    - metadata.annotations.[eks.amazonaws.com/role-arn]
+    options:
+      create: true
+    select:
+      kind: ServiceAccount
+      name: notes-api
+# The pipeline updates this after every successful deployment.
+images:
+- name: notes-api
+  newName: not-deployed-yet
+  newTag: none

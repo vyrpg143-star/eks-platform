@@ -1,0 +1,70 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notes-api
+spec:
+  # No replica count here: the HorizontalPodAutoscaler controls it.
+  selector:
+    matchLabels: { app: notes-api }
+  strategy:
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  template:
+    metadata:
+      labels: { app: notes-api }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+    spec:
+      serviceAccountName: notes-api
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        # Lets the app read the AWS token that EKS mounts for the service account.
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: { app: notes-api }
+      initContainers:
+        - name: init-db
+          image: notes-api
+          command: ["python", "-m", "app.init_db"]
+          envFrom: &env
+            - configMapRef: { name: notes-api-config }
+          resources: &resources
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 256Mi }
+          securityContext: &locked-down
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+      containers:
+        - name: api
+          image: notes-api
+          ports:
+            - { name: http, containerPort: 8080 }
+          envFrom: *env
+          resources: *resources
+          securityContext: *locked-down
+          # Restarts the container if the process hangs.
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 3
+          # Stops traffic to the pod while it cannot reach the database.
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 5
+          # Time for the Service to stop sending requests before the app exits.
+          lifecycle:
+            preStop:
+              sleep: { seconds: 5 }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: {}

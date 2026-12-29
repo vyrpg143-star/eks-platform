@@ -1,0 +1,9 @@
+# Only reachable inside the cluster: the API has no login. Use kubectl port-forward.
+apiVersion: v1
+kind: Service
+metadata:
+  name: notes-api
+spec:
+  selector: { app: notes-api }
+  ports:
+    - { name: http, port: 80, targetPort: http }
